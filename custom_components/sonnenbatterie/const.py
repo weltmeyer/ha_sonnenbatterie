@@ -3,7 +3,7 @@ from typing import Final
 
 from homeassistant.const import Platform
 
-SONNENBATTERIE_ISSUE_URL: Final = "https://github.com/weltmeyer/ha_sonnenbatterie/issues"
+SONNENBATTERIE_ISSUE_URL: Final = "https://github.com/fjonson95/ha_sonnenbatterie/issues"
 
 CONF_SERIAL_NUMBER = "serial_number"
 # Optional static Auth-Token (battery dashboard -> Software-Integration). When

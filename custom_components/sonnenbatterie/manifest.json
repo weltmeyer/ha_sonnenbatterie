@@ -1,12 +1,12 @@
 {
     "domain": "sonnenbatterie",
     "name": "Sonnenbatterie",
-    "codeowners": ["@weltmeyer"],
+    "codeowners": ["@fjonson95"],
     "config_flow": true,
     "dependencies": [],
-    "documentation": "https://github.com/weltmeyer/ha_sonnenbatterie",
+    "documentation": "https://github.com/fjonson95/ha_sonnenbatterie",
     "iot_class": "local_polling",
-    "issue_tracker": "https://github.com/weltmeyer/ha_sonnenbatterie/issues",
+    "issue_tracker": "https://github.com/fjonson95/ha_sonnenbatterie/issues",
     "requirements": ["sonnenbatterie>=0.8.0"],
-    "version": "2026.11.6"
+    "version": "2026.11.8"
 }

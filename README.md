@@ -3,8 +3,15 @@
 Homeassistant integration to show many stats of Sonnenbatterie
 that should work with current versions of Sonnenbatterie.
 
-[![Validate with hassfest](https://github.com/weltmeyer/ha_sonnenbatterie/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/weltmeyer/ha_sonnenbatterie/actions/workflows/hassfest.yaml)
-[![Validate with HACS](https://github.com/weltmeyer/ha_sonnenbatterie/actions/workflows/validate.yaml/badge.svg)](https://github.com/weltmeyer/ha_sonnenbatterie/actions/workflows/validate.yaml)
+[![Validate with hassfest](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/hassfest.yaml)
+[![Validate with HACS](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/validate.yaml/badge.svg)](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/validate.yaml)
+
+> [!NOTE]
+> This is a fork of [weltmeyer/ha_sonnenbatterie](https://github.com/weltmeyer/ha_sonnenbatterie),
+> the original integration. The fork adds setup with only an API key, a read-back
+> of the charge/discharge setpoint, sensors for the digital I/O pins and a
+> Swedish translation. Please report problems with this fork here, not in the
+> original repository.
 
 ### Tested working with
 * eco 8.03 9010 ND
@@ -30,7 +37,7 @@ repository in either of them:
 ### 1) via the Marketplace (Home Assistant 2026.11 or newer)
 1. Go to **Settings** > **Marketplace**.
 2. Select **Add from link** in the upper-right corner and enter this repository
-   under **GitHub link**: `https://github.com/weltmeyer/ha_sonnenbatterie`.
+   under **GitHub link**: `https://github.com/fjonson95/ha_sonnenbatterie`.
    Select **Add**; if you're asked for the type, choose **Integration**.
 3. Select `sonnenbatterie` in the list and install it. The latest release is
    selected automatically. Only select a different version if you've been told
@@ -49,7 +56,7 @@ repository in either of them:
 > You <ins>need to have [HACS](https://hacs.xyz) installed</ins>, and you need to add this
 > repository as a custom **integration repository** to HACS.
 1. [Add a custom **integration** repository](https://www.hacs.xyz/docs/faq/custom_repositories/) to HACS using this as the repository URL:
-   `https://github.com/weltmeyer/ha_sonnenbatterie`
+   `https://github.com/fjonson95/ha_sonnenbatterie`
 2. Once the repository is added, use the search bar and type `sonnenbatterie`
 3. Use the 3-dot menu to the right of the list entry (not the one at the top bar!) to download/install the integration.  
    The latest release is automatically selected. Only select a different version if you've been told to do so
@@ -88,6 +95,16 @@ Just click the following Button to start the configuration automatically:
 - This starts the configuration of a new Sonnenbatterie instance. Make sure to
   - provide the correct IP address of your Sonnenbatterie within your network
   - set the update interval to a reasonable value
+
+### Authentication
+
+You can set up the integration in one of two ways:
+
+- **Username and password** - the classic login, using the credentials found
+  on the side of your Sonnenbatterie near the main switch.
+- **API key only** - no login at all. Generate an Auth-Token in the Sonnen
+  app/dashboard under _Settings -> Integrations -> Software Integration_ and
+  use only that. This works for both reading and controlling the battery.
 
 ## Sensors
 The main focus of the integration is to provide a comprehensive set of sensors
@@ -477,7 +494,7 @@ _Settings -> Devices & Services -> Integrations -> Sonnenbatterie -> (...) -> Re
 Then restart HomeAssistant and watch the logs.
 You'll get the full data that's returned by your Sonnenbatterie there. 
 Please put those logs along with the setting you want monitored into 
-[a new issue](https://github.com/weltmeyer/ha_sonnenbatterie/issues).
+[a new issue](https://github.com/fjonson95/ha_sonnenbatterie/issues).
 
 
 ## Screenshots :)
@@ -501,7 +518,7 @@ and the minimum in `hacs.json` (`requirements_test_min.txt`, Python 3.13).
 
 ---
 [hacs]: https://hacs.xyz
-[marketplace_repo]: https://my.home-assistant.io/redirect/hacs_repository/?owner=weltmeyer&repository=ha_sonnenbatterie&category=integration
+[marketplace_repo]: https://my.home-assistant.io/redirect/hacs_repository/?owner=fjonson95&repository=ha_sonnenbatterie&category=integration
 [hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=ccc
 
 [hainstall]: https://my.home-assistant.io/redirect/config_flow_start/?domain=sonnenbatterie
