@@ -19,6 +19,7 @@ from .coordinator import (
     SonnenbatterieConfigEntry,
     SonnenbatterieCoordinator,
     SonnenbatterieData,
+    read_serial,
 )
 from .sensor_list import SENSORS
 from .service import SonnenbatterieService
@@ -70,9 +71,10 @@ async def _get_serial_number(config_entry: ConfigEntry) -> str:
                                   config_entry.data.get(CONF_PASSWORD),
                                   config_entry.data.get(CONF_IP_ADDRESS))
     await sb_conn.logout()
-    sysdata = await sb_conn.get_systemdata()
-    await sb_conn.logout()
-    return sysdata.get("DE_Ticket_Number", "sru-unknown")
+    try:
+        return await read_serial(sb_conn) or "sru-unknown"
+    finally:
+        await sb_conn.logout()
 
 def _migrate_control_unique_ids(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     """Up to 2026.3.2 the numbers, the select and the buttons used their

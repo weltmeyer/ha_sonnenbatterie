@@ -20,6 +20,7 @@ from sonnenbatterie import AsyncSonnenBatterie
 
 # pylint: disable=unused-wildcard-import
 from .const import *
+from .coordinator import read_serial
 
 # masked input for fields prefilled with a stored secret
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -228,7 +229,7 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         sb_test = AsyncSonnenBatterie(_username, _password, _ipaddress)
         try:
             await sb_test.login()
-            return (await sb_test.get_systemdata()).get("DE_Ticket_Number", "Unknown")
+            return await read_serial(sb_test) or "Unknown"
         finally:
             # also after a failed login: closes the HTTP session
             await sb_test.logout()
