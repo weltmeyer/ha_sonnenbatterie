@@ -44,6 +44,30 @@ from .const import (
 )
 
 
+def system_data_unavailable(e: Exception) -> bool:
+    """/api/system_data is optional: some batteries answer it with a server
+    error or not at all while every other endpoint works (#180, firmware
+    1.40.5). Its values (serial, model, cascade role) are also in
+    battery_system and v2/configurations."""
+    return ((isinstance(e, aiohttp.ClientResponseError) and e.status >= 500)
+            or isinstance(e, TimeoutError))
+
+
+async def read_serial(sb: AsyncSonnenBatterie) -> str | None:
+    """The battery's serial number: system_data's DE_Ticket_Number, or the
+    same value from battery_system if system_data isn't available."""
+    try:
+        if serial := (await sb.get_systemdata()).get("DE_Ticket_Number"):
+            return str(serial)
+    except Exception as e:  # re-raised unless system_data is the problem
+        if not system_data_unavailable(e):
+            raise
+        LOGGER.info(f"Sonnenbatterie: /api/system_data not available ({type(e).__name__}: {e}), "
+                    "serial number taken from battery_system instead")
+    serial = (await sb.get_batterysystem()).get("battery_system", {}).get("system", {}).get("serial")
+    return str(serial) if serial else None
+
+
 def _v2_write_class():
     """The v2 (Auth-Token) WRITE-client class, obtained WITHOUT declaring a new
     dependency. It already ships with the `sonnenbatterie` package that provides
@@ -101,6 +125,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         self._cycle_count = 0   # schedules the rarely-changing endpoints
         self._discovered = {}   # cascade master: slave serial -> IP a discovery was started for
         self._v2_inverter_supported = True
+        self._system_data_failed = False
         self._base_interval = timedelta(seconds=max(
             MIN_SCAN_INTERVAL,
             config_entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL))
@@ -146,14 +171,15 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     @property
     def device_info(self) -> DeviceInfo:
         system_data = self.latestData["battery_system"]["battery_system"]
-        system_info = self.latestData["system_data"]
+        system_info = self.latestData.get("system_data") or {}
 
         # noinspection HttpUrlsUsage
         return DeviceInfo(
             identifiers={(DOMAIN, self._config_entry.entry_id)},
             configuration_url=f"http://{self._config_entry.data[CONF_IP_ADDRESS]}/",
             manufacturer="Sonnen",
-            model=system_info.get("ERP_ArticleName", "unknown"),
+            model=(system_info.get("ERP_ArticleName")
+                   or system_data.get("system", {}).get("model_name") or "unknown"),
             name=f"{DOMAIN} {self.serial}",
             serial_number=f"{self.serial}",
             sw_version=f"{system_data.get('software', {}).get('software_version', 'unknown')} ({system_data.get('software', {}).get('firmware_version', 'unknown')})",
@@ -282,6 +308,26 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         """No answer at all: connection refused or reset, no route, timeout.
         Not an HTTP error status, which is an answer."""
         return isinstance(e, (aiohttp.ClientConnectionError, TimeoutError, OSError))
+
+    async def _update_system_data(self):
+        """system_data is optional (#180): if the battery answers it with a
+        server error or not at all, keep the last values, if any, and go on
+        with the other endpoints."""
+        try:
+            self.latestData["system_data"] = await self.sbconn.get_systemdata()
+        except Exception as e:  # re-raised unless system_data is the problem
+            if not system_data_unavailable(e):
+                raise
+            if not self._system_data_failed:
+                LOGGER.info(f"Sonnenbatterie at {self._config_entry.data[CONF_IP_ADDRESS]}: "
+                            f"/api/system_data not available ({type(e).__name__}: {e}), "
+                            "model and cascade role are taken from the other endpoints")
+            self._system_data_failed = True
+        else:
+            if self._system_data_failed:
+                LOGGER.info(f"Sonnenbatterie at {self._config_entry.data[CONF_IP_ADDRESS]}: "
+                            "/api/system_data available again")
+            self._system_data_failed = False
 
     def _handle_update_error(self, e: Exception):
         """Tolerate the battery's daily maintenance window: keep the last known
@@ -420,7 +466,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
 
             if slow_due:
                 self.latestData["battery_system"] = await self.sbconn.get_batterysystem()
-                self.latestData["system_data"] = await self.sbconn.get_systemdata()
+                await self._update_system_data()
                 self.latestData["configurations"] = await self.sbconn.sb2.get_configurations()
                 self.latestData["api_configuration"] = await self.sbconn.get_api_configuration()
                 # fault flags rarely change; the ~3.3KB payload is the largest of any
@@ -554,7 +600,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             LOGGER.warning(f"Powermeter data:\n{self.latestData['powermeter']}")
             LOGGER.warning(f"Battery system data:\n{self.latestData['battery_system']}")
             LOGGER.warning(f"Inverted:\n{self.latestData['inverter']}")
-            LOGGER.warning(f"System data:\n{self.latestData['system_data']}")
+            LOGGER.warning(f"System data:\n{self.latestData.get('system_data')}")
             LOGGER.warning(f"Status:\n{self.latestData['status']}")
             LOGGER.warning(f"Battery:\n{self.latestData['battery']}")
             LOGGER.warning(f"API-Config:\n{self.latestData['api_configuration']}")
