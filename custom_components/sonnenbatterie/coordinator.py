@@ -200,6 +200,20 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         controlled by the master, so its entry is read-only."""
         return self.cascading_role == ROLE_SLAVE
 
+    def diagnostics_state(self) -> dict:
+        """The coordinator's state for the diagnostics download."""
+        return {
+            "last_update_success": self.last_update_success,
+            "last_exception": repr(self.last_exception) if self.last_exception else None,
+            "update_interval": self.update_interval.total_seconds() if self.update_interval else None,
+            "consecutive_failures": self._failures,
+            "cascading_role": self.cascading_role,
+            "system_data_available": not self._system_data_failed,
+            "v2_inverter_supported": self._v2_inverter_supported,
+            "writes_via": "auth_token" if self._write_v2 else "session",
+            "setpoints": dict(self.setpoints),
+        }
+
     def populate_battery_info(self):
         """ some manually calculated values """
         battery_system = self.latestData["battery_system"]
@@ -603,7 +617,9 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             LOGGER.warning(f"System data:\n{self.latestData.get('system_data')}")
             LOGGER.warning(f"Status:\n{self.latestData['status']}")
             LOGGER.warning(f"Battery:\n{self.latestData['battery']}")
-            LOGGER.warning(f"API-Config:\n{self.latestData['api_configuration']}")
+            api_config = {k: ("***" if k == "IN_LocalAPIToken" else v)
+                          for k, v in (self.latestData.get("api_configuration") or {}).items()}
+            LOGGER.warning(f"API-Config:\n{api_config}")
             self._fullLogsAlreadySent = True
 
 

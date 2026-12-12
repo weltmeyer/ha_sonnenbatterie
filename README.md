@@ -478,15 +478,19 @@ Depending on the software on and the operating mode of your Sonnenbatterie some
 sonsors may not be available. The integration does its best to collect as many
 values as possible.
 
-If you feel that your Sonnenbatterie doesn't provide a sensor you think it 
-should, you can enable a "Debug Mode" from
+If you feel that your Sonnenbatterie doesn't provide a sensor you think it
+should, or something doesn't work as expected, please download the
+diagnostics from
 
-_Settings -> Devices & Services -> Integrations -> Sonnenbatterie -> (...) -> Reconfigure_
+_Settings -> Devices & Services -> Integrations -> Sonnenbatterie -> (⋮) -> Download diagnostics_
 
-Then restart HomeAssistant and watch the logs.
-You'll get the full data that's returned by your Sonnenbatterie there. 
-Please put those logs along with the setting you want monitored into 
-[a new issue](https://github.com/weltmeyer/ha_sonnenbatterie/issues).
+and attach the file to
+[a new issue](https://github.com/weltmeyer/ha_sonnenbatterie/issues), along
+with what you'd like to see or what went wrong. The file contains the full
+data returned by your Sonnenbatterie, the integration's state and its
+entities. Serial numbers and IP addresses are replaced by placeholders
+(`serial_1`, `ip_1`, …), passwords and tokens are removed. In a cascade,
+please download it for the master and for each slave.
 
 
 ## Screenshots :)
