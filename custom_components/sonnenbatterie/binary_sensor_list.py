@@ -16,9 +16,19 @@ class SonnenbatterieBinarySensorEntityDescription(BinarySensorEntityDescription)
     """Describes a Sonnenbatterie binary sensor entity."""
     _attr_has_entity_name: bool = True
     value_fn: Callable[[SonnenbatterieCoordinator], bool | None]
+    attrs_fn: Callable[[SonnenbatterieCoordinator], dict | None] | None = None
 
 
 BINARY_SENSORS: tuple[SonnenbatterieBinarySensorEntityDescription, ...] = (
+    # the battery doesn't discharge (status.dischargeNotAllowed): typically
+    # when the battery management (BMS) considers it empty, which can happen
+    # at a few % USOC; the battery's own dashboard then shows 0 % (#163)
+    SonnenbatterieBinarySensorEntityDescription(
+        key="discharge_not_allowed",
+        icon="mdi:battery-lock",
+        value_fn=lambda coordinator: _discharge_not_allowed(coordinator),
+        attrs_fn=lambda coordinator: _discharge_limits(coordinator),
+    ),
     ###
     # fault flags, from /api/v2/latestdata (ic_status.DC Shutdown Reason)
     SonnenbatterieBinarySensorEntityDescription(
@@ -111,3 +121,46 @@ def _meter_error(coordinator: SonnenbatterieCoordinator, index: int) -> bool | N
     if error is None:
         return None
     return error != 0
+
+
+def _discharge_not_allowed(coordinator: SonnenbatterieCoordinator) -> bool | None:
+    for key in ("v2_status", "status"):
+        value = (coordinator.latestData.get(key) or {}).get("dischargeNotAllowed")
+        if value is not None:
+            return bool(value)
+    return None
+
+
+def _number(value, scale: float = 1) -> float | None:
+    try:
+        return round(float(value) / scale, 3)
+    except (TypeError, ValueError):
+        return None
+
+
+def _discharge_limits(coordinator: SonnenbatterieCoordinator) -> dict | None:
+    """The BMS's discharge current limit and lowest cell voltage, for the
+    whole battery and per module: shows which module blocks discharging
+    (modules are in series, the lowest limit counts)."""
+    battery = coordinator.latestData.get("battery") or {}
+    status = (battery.get("measurements") or {}).get("battery_status") or {}
+    modules = []
+    module_log = battery.get("module_log") or {}
+    for number, module in (module_log.items() if isinstance(module_log, dict) else enumerate(module_log, 1)):
+        values = (module or {}).get("Module_Status") or {}
+        if not values:
+            continue
+        # per module in mA / mV
+        modules.append({
+            "module": str(number),
+            "discharge_current_limit": _number(values.get("dischargecurrentlimit"), 1000),
+            "minimum_cell_voltage": _number(values.get("minimumcellvoltage"), 1000),
+            "maximum_cell_voltage": _number(values.get("maximumcellvoltage"), 1000),
+        })
+    if not status and not modules:
+        return None
+    return {
+        "discharge_current_limit": _number(status.get("dischargecurrentlimit")),
+        "minimum_cell_voltage": _number(status.get("minimumcellvoltage")),
+        "modules": modules,
+    }
