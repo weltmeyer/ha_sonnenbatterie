@@ -81,7 +81,7 @@
         "sensor": {
             "state_sonnenbatterie": {
                 "name": "Sonnenbatterie",
-                 "state": {
+                "state": {
                     "standby": "Standby",
                     "charging": "Charging",
                     "discharging": "Discharging"
@@ -105,7 +105,7 @@
             "state_grid_out": {
                 "name": "Grid out power"
             },
-             "state_net_frequency": {
+            "state_net_frequency": {
                 "name": "Net frequency"
             },
             "state_battery_inout": {
@@ -252,6 +252,9 @@
             }
         },
         "binary_sensor": {
+            "discharge_not_allowed": {
+                "name": "Discharging blocked"
+            },
             "latestdata_inverter_over_temperature": {
                 "name": "Inverter over temperature"
             },
@@ -391,7 +394,7 @@
             "name": "Get charging schedule",
             "description": "Returns the charging schedules currently stored in the Sonnenbatterie's configuration",
             "fields": {
-                    "device_id": {
+                "device_id": {
                     "description": "HomeAssistant Id of the target device",
                     "name": "Device Id",
                     "example": "1234567890"
