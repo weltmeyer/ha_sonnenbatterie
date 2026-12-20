@@ -179,8 +179,7 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 ): SECRET,
                 vol.Required(
                     CONF_SCAN_INTERVAL,
-                    default=max(MIN_SCAN_INTERVAL,
-                                entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL)
+                    default=entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL
                 ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
                 vol.Optional(
                     ATTR_SONNEN_DEBUG,

@@ -1,4 +1,5 @@
 import asyncio
+import math
 import sys
 import traceback
 from dataclasses import dataclass
@@ -92,6 +93,9 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     # The system/config endpoints change rarely — poll them only every Nth cycle
     # so the battery's small embedded webserver isn't saturated with static reads.
     SLOW_POLL_EVERY = 6
+    # ... and not more often than this, also with short update intervals (the
+    # default 30 s interval gives exactly this)
+    SLOW_POLL_MIN_SECONDS = 180
 
     # The lib defaults to sock_read=6 s / total=10 s. The battery's embedded server
     # regularly needs LONGER than 6 s to answer (busy with EM cycles / cloud sync);
@@ -129,6 +133,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         self._base_interval = timedelta(seconds=max(
             MIN_SCAN_INTERVAL,
             config_entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL))
+        self._slow_every = max(self.SLOW_POLL_EVERY, math.ceil(
+            self.SLOW_POLL_MIN_SECONDS / self._base_interval.total_seconds()))
 
         """ public attributes """
         # Serializes ALL device I/O (poll bursts, entity writes, services): the
@@ -466,7 +472,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     async def _update_locked(self):
         LOGGER.debug(f"COORDINATOR - async_update_data: {self.safe_config}")
         slow_due = (not self.latestData
-                    or self._cycle_count % self.SLOW_POLL_EVERY == 0)
+                    or self._cycle_count % self._slow_every == 0)
         self._cycle_count += 1
         try:
             await self._ensure_login()

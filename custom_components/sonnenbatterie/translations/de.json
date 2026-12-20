@@ -16,22 +16,28 @@
                     "password": "Passwort",
                     "username": "Benutzer",
                     "ip_address": "IP-Adresse",
-                    "scan_interval": "Aktualisierungsinterval (Sekunden)",
+                    "scan_interval": "Aktualisierungsintervall (Sekunden)",
                     "sonnenbatterie_debug": "Debug-Modus (mehr Logs)"
                 },
                 "title": "Sonnenbatterie-Konfiguration",
-                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters."
+                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
+                }
             },
             "reconfigure": {
                 "data": {
                     "password": "Passwort",
                     "username": "Benutzer",
                     "ip_address": "IP-Adresse",
-                    "scan_interval": "Aktualisierungsinterval (Sekunden)",
+                    "scan_interval": "Aktualisierungsintervall (Sekunden)",
                     "sonnenbatterie_debug": "Debug-Modus (mehr Logs)"
                 },
                 "title": "Sonnenbatterie-Konfiguration",
-                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters."
+                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
+                }
             },
             "discovery_confirm": {
                 "title": "Batterie {serial} deiner Kaskade",
@@ -40,6 +46,9 @@
                     "username": "Benutzer",
                     "password": "Passwort",
                     "scan_interval": "Aktualisierungsintervall (Sekunden)"
+                },
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
                 }
             }
         }
