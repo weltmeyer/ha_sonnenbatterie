@@ -96,7 +96,7 @@ Just click the following Button to start the configuration automatically:
 - Search for "sonnenbatterie", select the correct entry and click on it
 - This starts the configuration of a new Sonnenbatterie instance. Make sure to
   - provide the correct IP address of your Sonnenbatterie within your network
-  - set the update interval to a reasonable value
+  - set the update interval to a reasonable value (default 30 s, minimum 1 s)
 
 ## Sensors
 The main focus of the integration is to provide a comprehensive set of sensors

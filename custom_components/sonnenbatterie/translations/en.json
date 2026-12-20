@@ -20,7 +20,10 @@
                     "sonnenbatterie_debug": "Debug mode (more log entries)"
                 },
                 "title": "Configure your Sonnenbatterie",
-                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch."
+                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch.",
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
+                }
             },
             "reconfigure": {
                 "data": {
@@ -31,7 +34,10 @@
                     "sonnenbatterie_debug": "Debug mode (more log entries)"
                 },
                 "title": "Configure your Sonnenbatterie",
-                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch."
+                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch.",
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
+                }
             },
             "discovery_confirm": {
                 "title": "Battery {serial} of your cascade",
@@ -40,6 +46,9 @@
                     "username": "User",
                     "password": "Password",
                     "scan_interval": "Update interval (seconds)"
+                },
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
                 }
             }
         }
