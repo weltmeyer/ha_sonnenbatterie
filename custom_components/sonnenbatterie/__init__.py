@@ -9,7 +9,7 @@ from homeassistant.core import (
     HomeAssistant,
     SupportsResponse,
 )
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
 
 from sonnenbatterie import AsyncSonnenBatterie
@@ -151,6 +151,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: SonnenbatterieCon
     # calls SonnenbatterieCoordinator._async_update_data()
     await sb_coordinator.async_refresh()
     if not sb_coordinator.last_update_success:
+        # the entry won't be unloaded: close the HTTP session now
+        await sb_coordinator.sbconn.logout()
+        if isinstance(sb_coordinator.last_exception, ConfigEntryAuthFailed):
+            # no setup retries (each one a login): wait for the password
+            raise sb_coordinator.last_exception
         raise ConfigEntryNotReady
     else:
         await sb_coordinator.fetch_sonnenbatterie_on_startup()

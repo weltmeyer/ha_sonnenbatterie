@@ -3,12 +3,14 @@
         "abort": {
             "single_instance_allowed": "Only one Sonnenbatterie configuration allowed.",
             "already_configured": "This Sonnenbatterie is already configured.",
-            "wrong_device": "The battery at this address has a different serial number than the one the cascade master listed."
+            "wrong_device": "The battery at this address has a different serial number than the one the cascade master listed.",
+            "reauth_successful": "Login works again."
         },
         "error": {
             "connection_error": "No connection to the Sonnenbatterie could be established",
             "identifier_exists": "Account already exists",
-            "invalid_credentials": "Invalid login"
+            "invalid_credentials": "The battery rejected the login: please check user and password.",
+            "login_blocked": "The battery blocks logins for another {minutes} min after too many failed attempts. Every further attempt extends the block, so please wait until it's over."
         },
         "step": {
             "user": {
@@ -49,6 +51,14 @@
                 },
                 "data_description": {
                     "scan_interval": "Default 30 s, minimum 1 s."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Log in to your Sonnenbatterie again",
+                "description": "The battery at {ip_address} rejected the login, so the integration stopped logging in: after a few wrong passwords the battery blocks logins, and every further attempt extends the block.\n\nPlease check the password (usually on a label on the battery). If the battery blocks logins, wait until the block is over before trying again.",
+                "data": {
+                    "username": "User",
+                    "password": "Password"
                 }
             }
         }

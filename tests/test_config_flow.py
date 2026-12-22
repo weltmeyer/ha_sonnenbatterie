@@ -35,7 +35,7 @@ async def test_wrong_password_shows_error(hass, make_battery):
     battery = await make_battery("single")
     result = await user_flow(hass, battery, password="wrong")
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "connection_error"}
+    assert result["errors"] == {"base": "invalid_credentials"}
     # one attempt only: failed logins can get the battery to block logins
     assert battery.failed_logins == 1
     assert not hass.config_entries.async_entries(DOMAIN)
@@ -48,7 +48,7 @@ async def test_older_login_without_salt(hass, make_battery):
     assert entry.state is ConfigEntryState.LOADED
     assert battery.logins >= 1
     result = await user_flow(hass, await make_battery("single", salted=False), password="wrong")
-    assert result["errors"] == {"base": "connection_error"}
+    assert result["errors"] == {"base": "invalid_credentials"}
 
 
 async def test_login_with_new_challenge(hass, make_battery):
@@ -105,7 +105,7 @@ async def test_reconfigure_wrong_password(hass, make_battery):
         "ip_address": battery.address, "username": "User", "password": "wrong",
         "auth_token": "", "scan_interval": 30, "sonnenbatterie_debug": False})
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "connection_error"}
+    assert result["errors"] == {"base": "invalid_credentials"}
     assert entry.data["password"] == PASSWORD
 
 
