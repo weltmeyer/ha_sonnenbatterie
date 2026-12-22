@@ -16,6 +16,7 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -29,6 +30,7 @@ except ImportError:  # older Home Assistant
 
 from sonnenbatterie import AsyncSonnenBatterie
 
+from . import login_guard
 from .const import (
     ATTR_SONNEN_DEBUG,
     CASCADE_ROLES,
@@ -288,14 +290,28 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         default: 5 min), so bound the whole login to not block io_lock for long.
         """
         if self._last_login == 0 or getattr(self.sbconn, "sb2", None) is None:
-            async with asyncio.timeout(self.TIMEOUT_TOTAL):
-                # not a bare except: that would also swallow the cancellation
-                # asyncio.timeout() uses, and login() would run unbounded
-                try:
-                    await self.sbconn.logout()
-                except Exception as e:  # noqa: BLE001 - the old session may be gone already
-                    LOGGER.debug(f"logout before login failed: {type(e).__name__}: {e}")
-                await self.sbconn.login()
+            # After a rejected login, every further attempt may extend the
+            # battery's login block: stop and ask for the password (#186).
+            # Remembered per address, also across setup retries and reloads.
+            host = self._config_entry.data[CONF_IP_ADDRESS]
+            if login_guard.gave_up(self.hass, host):
+                raise ConfigEntryAuthFailed(login_guard.reason(self.hass, host))
+            try:
+                async with asyncio.timeout(self.TIMEOUT_TOTAL):
+                    # not a bare except: that would also swallow the cancellation
+                    # asyncio.timeout() uses, and login() would run unbounded
+                    try:
+                        await self.sbconn.logout()
+                    except Exception as e:  # noqa: BLE001 - the old session may be gone already
+                        LOGGER.debug(f"logout before login failed: {type(e).__name__}: {e}")
+                    await self.sbconn.login()
+            except Exception as e:
+                if login_guard.is_rejected_login(e):
+                    login_guard.note_rejected(self.hass, host, e)
+                    if login_guard.gave_up(self.hass, host):
+                        raise ConfigEntryAuthFailed(login_guard.reason(self.hass, host)) from e
+                raise
+            login_guard.note_success(self.hass, host)
             self._relax_timeouts(self.sbconn, getattr(self.sbconn, "sb2", None))
             self._last_login = time()
 
@@ -497,6 +513,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
                 if self.cascading_role == ROLE_MASTER:
                     await self._update_cascade()
 
+        except ConfigEntryAuthFailed:
+            raise   # stops polling, Home Assistant asks for the password
         except Exception as e:  # noqa: BLE001 - every failed update is handled alike
             # raises UpdateFailed unless within the maintenance grace period,
             # in which case the last known values are served below
@@ -531,6 +549,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     def _retryable(cls, e: Exception) -> bool:
         """Worth one more try: a dropped session, a server error, a timeout or
         a lost connection. Not a request the battery rejected (e.g. 400)."""
+        if login_guard.is_rejected_login(e):
+            return False    # a second login would only count as another wrong password
         if isinstance(e, aiohttp.ClientResponseError):
             return cls._is_auth_error(e) or e.status >= 500
         return isinstance(e, (aiohttp.ClientError, TimeoutError, RuntimeError))

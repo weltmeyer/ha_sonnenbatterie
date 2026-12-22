@@ -52,12 +52,15 @@ class FakeBattery:
         self.runner = None
         self.logins = 0
         self.failed_logins = 0
+        self.login_attempts = 0     # every POST /api/session
+        self.block_time = None      # minutes: logins blocked (403 with block_time, #186)
         self.requests: list[tuple[str, str]] = []
         self.puts: list[dict] = []
         # simulated failures
         self.refuse_modes = False   # mode changes answered with 403 (e.g. an active VPP)
         self.reject_next = 0        # next N writes answered with 401 (expired session)
         self.fail_5xx = 0           # next N writes answered with 500
+        self.expire_session = False # next read answered with 401 (e.g. after a battery restart)
 
     @property
     def address(self) -> str:
@@ -116,6 +119,10 @@ class FakeBattery:
 
     async def _session(self, request):
         form = await request.post()
+        self.login_attempts += 1
+        if self.block_time is not None:
+            self.failed_logins += 1
+            return web.json_response({"error": "403 Forbidden", "block_time": self.block_time}, status=403)
         if form.get("challenge") != self.current_challenge:
             self.failed_logins += 1
             return web.json_response({"error": "401 Unauthorized"}, status=401)
@@ -138,6 +145,9 @@ class FakeBattery:
         path = request.match_info["path"]
         self.requests.append((request.method, path))
         if request.headers.get("Auth-Token") != TOKEN:
+            return web.json_response({"error": "401 Unauthorized"}, status=401)
+        if request.method == "GET" and self.expire_session:
+            self.expire_session = False
             return web.json_response({"error": "401 Unauthorized"}, status=401)
         if request.method in ("PUT", "POST"):
             if self.fail_5xx > 0:
