@@ -53,6 +53,37 @@ async def test_writes_and_read_back(hass, make_battery):
     assert entry.state is ConfigEntryState.LOADED
 
 
+async def test_inverter_endpoint_refused(hass, make_battery):
+    """#171 without a login: a 401 on /api/v2/inverter must not fail every
+    update. The endpoint is asked for once, then left alone; everything else keeps working."""
+    battery = await make_battery("single", write_access=True)
+    battery.set_error("v2/inverter", 401)
+    entry = await add_with_api_key(hass, battery)
+    assert entry.state is ConfigEntryState.LOADED
+    coord = coordinator(hass, entry)
+    for _ in range(coord.SLOW_POLL_EVERY + 1):
+        await refresh(hass, entry)
+    assert coord.last_update_success
+    assert not coord._v2_inverter_supported
+    assert battery.requests.count(("GET", "v2/inverter")) == 1
+    assert coord.latestData["inverter"] == {}
+    assert state(hass, sensor_id(hass, SERIAL, "state_setpoint")) is not None
+    assert battery.logins == 0
+
+
+async def test_wrong_token_still_fails(hass, make_battery):
+    """The inverter guard must not hide a wrong token: the other endpoints answer 401 too."""
+    battery = await make_battery("single", write_access=True)
+    entry = await add_with_api_key(hass, battery)
+    coord = coordinator(hass, entry)
+    assert coord.has_fresh_data
+    coord.sbconn.sb2._api_token = "wrong"      # noqa: SLF001 - what a revoked token looks like
+    await refresh(hass, entry)
+    # the last known values are kept for a while (maintenance window logic), but they are not fresh
+    assert not coord.has_fresh_data
+    assert coord._v2_inverter_supported
+
+
 async def test_read_back_follows_a_change_made_elsewhere(hass, make_battery):
     """A setpoint set by someone else (app, controller) shows up after the next poll."""
     battery = await make_battery("single", write_access=True)

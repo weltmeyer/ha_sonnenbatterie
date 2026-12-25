@@ -374,7 +374,12 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         failed update every cycle, and the entry never loaded, #171: some
         systems answer 401 here). Other errors (timeouts, 5xx) are handled
         like any other failed request, so the maintenance window logic
-        applies."""
+        applies.
+
+        Without a login (API-key mode) there is no battery_system to fall back
+        on: the PV/inverter sensors then have no value, the rest keeps working.
+        A wrong token is still caught: the endpoints fetched before this one
+        answer 401 too."""
         try:
             data = await self.sbconn.sb2.get_inverter_data()
         except aiohttp.ClientResponseError as e:
@@ -383,8 +388,12 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             data = None
         if isinstance(data, dict):
             return data
-        LOGGER.info("Sonnenbatterie: /api/v2/inverter not available, "
-                    "PV values are taken from battery_system instead")
+        if self._token_only:
+            LOGGER.info("Sonnenbatterie: /api/v2/inverter not available, "
+                        "the inverter and PV sensors have no values (API-key mode has no fallback)")
+        else:
+            LOGGER.info("Sonnenbatterie: /api/v2/inverter not available, "
+                        "PV values are taken from battery_system instead")
         self._v2_inverter_supported = False
         return {}
 
@@ -454,14 +463,19 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         try:
             await self._ensure_login()
             self.latestData["battery"] = await self.sbconn.get_battery()
-            self.latestData["inverter"] = await self.sbconn.get_inverter()
+            if self._token_only:
+                # get_inverter() is /api/v2/inverter in this mode: ask once, with
+                # the same guard as below, so a battery that refuses the endpoint
+                # (#171) doesn't fail every update
+                if self._v2_inverter_supported:
+                    self.latestData["v2_inverter"] = await self._get_v2_inverter()
+                self.latestData["inverter"] = self.latestData.get("v2_inverter", {})
+            else:
+                self.latestData["inverter"] = await self.sbconn.get_inverter()
             self.latestData["powermeter"] = await self.sbconn.get_powermeter()
             self.latestData["status"] = await self.sbconn.get_status()
             self.latestData["v2_status"] = await self.sbconn.sb2.get_status()
-            if self._token_only:
-                # get_inverter() above already is /api/v2/inverter in this mode
-                self.latestData["v2_inverter"] = self.latestData["inverter"]
-            elif self._v2_inverter_supported:
+            if not self._token_only and self._v2_inverter_supported:
                 self.latestData["v2_inverter"] = await self._get_v2_inverter()
 
             if slow_due:
