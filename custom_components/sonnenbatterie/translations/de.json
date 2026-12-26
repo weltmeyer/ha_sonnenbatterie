@@ -254,6 +254,32 @@
             "battery_care": {
                 "name": "Batteriepflege aktiv"
             },
+            "led_animation": {
+                "name": "Status-LED",
+                "state": {
+                    "off": "Aus",
+                    "blinking_green": "Blinkt grün",
+                    "blinking_red": "Blinkt rot",
+                    "blinking_blue": "Blinkt blau",
+                    "blinking_purple": "Blinkt lila",
+                    "blinking_sonnengradient": "Blinkt sonnen-Farbverlauf",
+                    "pulsing_green": "Pulsiert grün",
+                    "pulsing_orange": "Pulsiert orange",
+                    "pulsing_red": "Pulsiert rot",
+                    "pulsing_white": "Pulsiert weiß",
+                    "pulsing_blue": "Pulsiert blau",
+                    "pulsing_purple": "Pulsiert lila",
+                    "rotating_sonnengradient": "Rotiert sonnen-Farbverlauf",
+                    "solid_red": "Leuchtet rot",
+                    "solid_blue": "Leuchtet blau",
+                    "solid_purple": "Leuchtet lila",
+                    "solid_sonnengradient": "Leuchtet sonnen-Farbverlauf",
+                    "other": "Andere"
+                }
+            },
+            "led_brightness": {
+                "name": "Status-LED Helligkeit"
+            },
             "cascade_members": {
                 "name": "Kaskaden-Mitglieder"
             },
