@@ -149,7 +149,7 @@ state, e.g. "Pulsing white".
 
 With the [Mushroom](https://github.com/piitaya/lovelace-mushroom) template
 card (Mushroom 5.5 needs Home Assistant 2026.9 or newer), the icon also takes
-the LED's color. Replace the entity id with the one of your "Status LED"
+the LED's color, shown as a ring like the one on the battery. Replace the entity id with the one of your "Status LED"
 sensor:
 
 ```yaml
@@ -157,11 +157,14 @@ type: custom:mushroom-template-card
 entity: sensor.sonnenbatterie_status_led
 primary: Status LED
 secondary: "{{ state_translated(entity) }}"
-icon: "{{ 'mdi:led-off' if is_state(entity, 'off') else 'mdi:led-on' }}"
+icon: >-
+  {{ 'mdi:circle-off-outline' if is_state(entity, 'off')
+     else 'mdi:loading' if states(entity).startswith('rotating_')
+     else 'mdi:circle-outline' }}
 color: >-
-  {{ {'white': 'white', 'green': 'green', 'orange': 'orange', 'red': 'red',
+  {{ {'white': 'grey', 'green': 'green', 'orange': 'orange', 'red': 'red',
       'blue': 'blue', 'purple': 'purple', 'sonnengradient': 'amber'}
-     .get(state_attr(entity, 'color'), 'disabled') }}
+     .get(states(entity).split('_')[-1], 'disabled') }}
 ```
 
 The card shows the animation as text ("Pulsing", "Blinking", …); it doesn't
@@ -178,9 +181,9 @@ show_state: true
 state_display: "[[[ return helpers.localize(entity) ]]]"
 icon: |
   [[[
-    if (entity.state === 'off') return 'mdi:led-off';
-    if (entity.attributes.animation === 'rotating') return 'mdi:loading';
-    return 'mdi:led-on';
+    if (entity.state === 'off') return 'mdi:circle-off-outline';
+    if (entity.state.startsWith('rotating_')) return 'mdi:loading';
+    return 'mdi:circle-outline';
   ]]]
 extra_styles: |
   @keyframes sb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
@@ -190,16 +193,15 @@ styles:
   icon:
     - color: |
         [[[
-          const colors = {white: '#ffffff', green: '#43a047', orange: '#fb8c00',
-                          red: '#e53935', blue: '#1e88e5', purple: '#8e24aa',
-                          sonnengradient: '#f4a100'};
-          return colors[entity.attributes.color] || 'var(--disabled-text-color)';
+          const colors = {white: 'var(--grey-color)', green: '#43a047',
+                          orange: '#fb8c00', red: '#e53935', blue: '#1e88e5',
+                          purple: '#8e24aa', sonnengradient: '#f4a100'};
+          const color = entity.state.split('_').pop();
+          return colors[color] || 'var(--disabled-text-color)';
         ]]]
-    # keeps a white LED visible on a light theme
-    - filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6))
     - animation: |
         [[[
-          const animation = entity.attributes.animation;
+          const animation = entity.state.split('_')[0];
           if (animation === 'pulsing') return 'sb-pulse 2s ease-in-out infinite';
           if (animation === 'blinking') return 'sb-blink 1s infinite';
           if (animation === 'rotating') return 'sb-rotate 2s linear infinite';
@@ -208,7 +210,10 @@ styles:
 ```
 
 The speeds are approximations; the battery doesn't report how fast the ring
-pulses or blinks. "Rotating sonnen gradient" shows as a rotating orange arc.
+pulses or blinks. "Rotating sonnen gradient" shows as a rotating orange arc,
+a white LED as a grey icon so it stays visible on a light theme. Both cards
+take the color and animation from the state (`pulsing_white` etc.), so you
+can try them out by setting the state in Developer tools → States.
 
 ---
 [← Back to the README](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/README.md)

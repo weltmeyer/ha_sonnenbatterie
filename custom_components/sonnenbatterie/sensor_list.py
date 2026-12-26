@@ -795,7 +795,7 @@ SENSORS: tuple[SonnenbatterieSensorEntityDescription, ...] = (
     # ic_status (slow cycle: changes may show up a few minutes late)
     SonnenbatterieSensorEntityDescription(
         key="led_animation",
-        icon="mdi:led-on",
+        icon="mdi:circle-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         # a text value: needs ENUM, see cascading_role
         device_class=SensorDeviceClass.ENUM,
