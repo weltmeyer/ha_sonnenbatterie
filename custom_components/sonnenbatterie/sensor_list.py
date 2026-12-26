@@ -28,6 +28,20 @@ class SonnenbatterieSensorEntityDescription(SensorEntityDescription):
     on_slave: bool = True
     attrs_fn: Callable[[SonnenbatterieCoordinator], dict | None] | None = None
 
+# the Eclipse LED's animation comes as flags like "Pulsing White": true, at
+# most one of them set; the brightness and the status text sit next to them
+_LED_ANIMATIONS = ("blinking", "pulsing", "rotating", "solid")
+LED_ANIMATION_OPTIONS = (
+    "off",
+    "blinking_green", "blinking_red", "blinking_blue", "blinking_purple", "blinking_sonnengradient",
+    "pulsing_green", "pulsing_orange", "pulsing_red", "pulsing_white", "pulsing_blue", "pulsing_purple",
+    "rotating_sonnengradient",
+    "solid_red", "solid_blue", "solid_purple", "solid_sonnengradient",
+    # a flag newer firmware may add (its animation and color are in the attributes)
+    "other",
+)
+
+
 def _meter(coordinator, index: int) -> dict | None:
     """A meter's data, or None while it reports an error: a failed meter
     reports 0 for every value (#168), which isn't a reading."""
@@ -777,6 +791,28 @@ SENSORS: tuple[SonnenbatterieSensorEntityDescription, ...] = (
         attrs_fn=lambda coordinator: _battery_care_attrs(coordinator),
         entity_registry_enabled_default=True,
     ),
+    # the Eclipse LED ring on the battery's front (#188), from latestdata's
+    # ic_status (slow cycle: changes may show up a few minutes late)
+    SonnenbatterieSensorEntityDescription(
+        key="led_animation",
+        icon="mdi:circle-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # a text value: needs ENUM, see cascading_role
+        device_class=SensorDeviceClass.ENUM,
+        options=list(LED_ANIMATION_OPTIONS),
+        value_fn=lambda coordinator: _led_animation(coordinator),
+        attrs_fn=lambda coordinator: _led_attrs(coordinator),
+        entity_registry_enabled_default=True,
+    ),
+    SonnenbatterieSensorEntityDescription(
+        key="led_brightness",
+        icon="mdi:brightness-6",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        native_unit_of_measurement="%",
+        value_fn=lambda coordinator: _eclipse_led(coordinator).get("Brightness"),
+        entity_registry_enabled_default=False,
+    ),
     SonnenbatterieSensorEntityDescription(
         key="backup_buffer",
         icon="mdi:battery-20",
@@ -791,6 +827,49 @@ SENSORS: tuple[SonnenbatterieSensorEntityDescription, ...] = (
 
 def _ic_status(coordinator) -> dict:
     return (coordinator.latestData.get("latestdata") or {}).get("ic_status") or {}
+
+
+def _eclipse_led(coordinator) -> dict:
+    return _ic_status(coordinator).get("Eclipse Led") or {}
+
+
+
+
+def _led_flag(coordinator) -> str | None:
+    """The active flag, e.g. 'Pulsing White'; '' if none is set (LED off),
+    None if the battery doesn't report the LED."""
+    led = _eclipse_led(coordinator)
+    if not led:
+        return None
+    return next((key for key, value in led.items()
+                 if value is True and key.split(" ", 1)[0].lower() in _LED_ANIMATIONS), "")
+
+
+def _led_animation(coordinator) -> str | None:
+    """e.g. 'pulsing_white' (translated), 'off' if no animation is active."""
+    flag = _led_flag(coordinator)
+    if flag is None:
+        return None
+    if not flag:
+        return "off"
+    value = flag.lower().replace(" ", "_")
+    return value if value in LED_ANIMATION_OPTIONS else "other"
+
+
+def _led_attrs(coordinator) -> dict | None:
+    """Animation and color separately (e.g. for a card mirroring the ring),
+    the brightness and the battery's status text."""
+    flag = _led_flag(coordinator)
+    if flag is None:
+        return None
+    animation, _, color = flag.partition(" ")
+    led = _eclipse_led(coordinator)
+    return {
+        "animation": animation.lower() if flag else "off",
+        "color": color.lower() if flag else None,
+        "brightness": led.get("Brightness"),
+        "status": led.get("Eclipse Status"),
+    }
 
 
 def _battery_care(coordinator) -> bool:
