@@ -151,14 +151,14 @@ An integer representing the current value of "battery reserve"
       - `automatic`
       - `timeofuse`
       - `optimizing`
-    - _prefer [`set_operating_mode`](.#set_operatingmode)) over this_
+    - _prefer [`set_operating_mode`](#set_operatingmode) over this_
   - "EM_ToU_Schedule"
     - set a scheulde for charging in ToU mode
     - accepts JSON array as string of the format
       ``` json
       [ { "start": "10:00", 
           "stop": "11:00", 
-          "threshold_p_mac": 10000
+          "threshold_p_max": 10000
         },
         ... 
       ]
@@ -166,11 +166,11 @@ An integer representing the current value of "battery reserve"
     - time ranges **must not** overlap
     - since there are only times, the schedules stay active if not deleted by
       sending an empty array (`"[]"`)
-    - _prefer [`set_tou_schedule`](.#set_tou_schedule) over this_
+    - _prefer [`set_tou_schedule`](#set_tou_schedule) over this_
   - "EM_USOC"
     - set the battery reserve in percent (0 - 100)
     - accepts *a string* representing the value, like `"15"` for 15% reserve
-    - _prefer [`set_battery_reserve`](.#set_battery_reserve) over this_
+    - _prefer [`set_battery_reserve`](#set_battery_reserve) over this_
     
 #### Code snippet
 ``` yaml
@@ -197,7 +197,7 @@ data:
   ``` json 
   [ { "start": "10:00", 
       "stop": "11:00", 
-      "threshold_p_mac": 10000
+      "threshold_p_max": 10000
     },
     ... 
   ]
@@ -208,7 +208,7 @@ data:
 
 #### Code snippet
 ``` yaml
-action: sonnenbatterie.set_tou_schedule_string
+action: sonnenbatterie.set_tou_schedule
 data:
   device_id: "<your sb instance's device id>"
   schedule: '[{"start":"10:00", "stop":"10:00", "threshold_p_max": 20000}]'
@@ -228,13 +228,30 @@ data:
 ``` yaml 
 action: sonnenbatterie.get_tou_schedule
 data:
-  deviceid: "<your sb instance's device id>"
+  device_id: "<your sb instance's device id>"
 ```
 
 #### Result
 ``` json
 {
   "schedule": [{"start": "10:00", "stop": "10:00", "threshold_p_max": 20000}]
+}
+```
+
+## <a name="get_battery_reserve"></a>`get_battery_reserve()`
+- Retrieves the battery reserve (%) currently set in your SonnenBatterie
+
+#### Code snippet
+``` yaml
+action: sonnenbatterie.get_battery_reserve
+data:
+  device_id: "<your sb instance's device id>"
+```
+
+#### Result
+``` json
+{
+  "backup_reserve": 10
 }
 ```
 

@@ -108,8 +108,9 @@ are already activated.
 > settings, click on "Entities" and enable the ones you're interested in.
 
 ## Documentation
-- [Sensors](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/sensors.md): notable sensors (discharging blocked,
-  battery care, status LED) and a dashboard card for the status LED
+- [Sensors](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/sensors.md): all sensors and controls, with
+  details on discharging blocked, battery care and the status LED (with a
+  dashboard card)
 - [Energy dashboard](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/energy-dashboard.md): which sensor goes
   into which field, and how the energy sensors count
 - [Cascades](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/cascades.md): master and slaves

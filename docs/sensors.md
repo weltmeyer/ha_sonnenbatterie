@@ -1,13 +1,113 @@
-# Sensors
-Right after installation the most relevant sensors are enabled. More are
-available, disabled by default: open your Sonnenbatterie device, click on
-"Entities" and enable the ones you're interested in.
+# Sensors and controls
+Right after installation the most relevant sensors are enabled. The others
+are disabled by default (marked "off" below): open your Sonnenbatterie
+device, click on "Entities" and enable the ones you're interested in.
 
-Which sensors exist depends on the battery's software: a sensor whose value
-the battery doesn't report isn't created.
+Which entities exist depends on the battery: a sensor whose value the battery
+doesn't report isn't created. In a cascade, the sensors marked "master" only
+exist on the master (see
+[Cascades](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/cascades.md)).
 
 For the energy sensors (kWh) and the energy dashboard, see
 [Energy dashboard](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/energy-dashboard.md).
+
+## Overview
+
+### Live values
+| Sensor | Default | Meaning |
+|---|---|---|
+| Sonnenbatterie | on | Charging, discharging or standby |
+| Current consumption | on | The home's consumption (W), master |
+| Average consumption | off | The battery's running average of the consumption (W), master |
+| Current production | on | Solar production (W), master |
+| Grid in/out power | on | Positive = feeding into the grid, negative = taken from the grid (W), master |
+| Grid in power, Grid out power | off | The same split into two positive values (W), master |
+| Battery charge/discharge power | on | Positive = discharging, negative = charging (W) |
+| Battery charge power, Battery discharge power | off | The same split into two positive values (W) |
+| Battery percentage (user) | on | State of charge as the sonnen app shows it (USOC) |
+| Battery percentage (real) | off | State of charge including the part the battery keeps for itself (RSOC) |
+| Net frequency | on | Grid frequency (Hz) |
+| System Status | on | The battery's system status, e.g. `OnGrid` |
+| Operating Mode | on | The current operating mode (manual, automatic, time of use, …) |
+
+### Battery
+| Sensor | Default | Meaning |
+|---|---|---|
+| Battery cycles | on | Charge cycles |
+| Battery health | on | State of health (%) |
+| Minimum cell temperature, Maximum cell temperature | on | Coldest and warmest cell (°C) |
+| Battery total installed capacity, Battery usable installed capacity | off | Capacity of all modules (Wh); usable: without the part the battery keeps for itself |
+| Battery total remaining capacity, Battery usable remaining capacity | off | Energy stored right now (Wh), total and usable |
+| Battery capacity per module, Battery module count | off | The modules (Wh each, number) |
+| Max. charge/discharge power | on | The inverter's maximum power (W); on a cascade master the whole cascade's, master |
+
+### Solar (PV) and inverter
+| Sensor | Default | Meaning |
+|---|---|---|
+| PV string N current, power, voltage | off | Per PV string: DC current (A), power (W) and voltage (V); one set per string the battery reports |
+| Inverter IPV 1/2, Inverter hybrid solar power 1/2, Inverter UPV 1/2 | off | PV inputs 1 and 2 of a hybrid inverter: current (A), power (W), voltage (V) |
+| Battery system IPV, PPV, UPV | off | PV current (A), power (W) and voltage (V) as reported by the battery system |
+| Battery system max temperature | off | The inverter's highest temperature (°C) |
+
+### Power meters
+Every power meter of the battery (production and consumption, master)
+gets its own sensors, named after the meter, e.g. "meter production 1 …":
+
+| Sensor | Default | Meaning |
+|---|---|---|
+| meter … kwh_imported | on | The meter's own energy counter (kWh), usable in the energy dashboard |
+| meter … kwh_exported | off | The counter in the other direction (kWh) |
+| meter … w_total, w_l1 … w_l3 | off | Power in total and per phase (W) |
+| meter … a_l1 … a_l3 | off | Current per phase (A) |
+| meter … v_l1_n …, v_l1_l2 … | off | Voltage per phase and between phases (V) |
+| meter … error | on | Problem sensor: on while the battery reports the meter as faulty |
+
+### Settings and status
+| Sensor | Default | Meaning |
+|---|---|---|
+| Backup buffer | on | The battery reserve (%), set with "Set battery reserve" below |
+| JSON-API read access, JSON-API write access | on | Whether the battery's local API allows reading and writing (set in the battery's web interface); the controls below need write access |
+| ToU max power consumption | on | The maximum power from the grid the battery allows in time-of-use schedules (W), master |
+| Cascading role | off | Master, slave or no cascade |
+| Cascade members | on | Number of batteries in the cascade, with their serial numbers and status as attributes, master |
+| Battery care active | on | See [below](#battery-care) |
+| Status LED, Status LED brightness | on, off | See [below](#status-led) |
+
+### Problems (binary sensors)
+| Sensor | Default | Meaning |
+|---|---|---|
+| Discharging blocked | on | See [below](#discharging-blocked) |
+| Inverter over temperature | off | The inverter shut down because of its temperature |
+| Critical BMS alarm | off | The battery management reports a critical alarm |
+| Hardware shutdown | off | The battery was shut down by its hardware |
+| Grid abnormal | off | The battery considers the grid abnormal |
+| Grid detached | off | The battery is disconnected from the grid (e.g. backup operation) |
+
+## Controls
+The controls write to the battery. They only exist if the battery's local
+JSON API allows writing ("JSON-API write access", enabled in the battery's
+web interface) and not on a cascade's slaves, which the master controls. The
+same functions are available as
+[actions](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/actions.md).
+
+| Control | Meaning |
+|---|---|
+| Operating mode | `manual`, `automatic` (self-consumption), `timeofuse`, `optimizing` |
+| Force charge (W) | Charge the battery with this power (from solar or the grid); 0 = off |
+| Force discharge (W) | Discharge the battery with this power (into the home, the rest into the grid); 0 = off |
+| Set battery reserve (%) | The share the battery keeps for backup (same value as "Backup buffer") |
+| Reset forced charge, Reset forced discharge, Reset charge/discharge | Set the forced charge, the forced discharge or both back to 0 |
+
+- Force charge and force discharge only have an effect in the `manual` or
+  `automatic` operating mode, see
+  [`charge_battery`](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/docs/actions.md#charge_batterypowerpower)
+  for the details.
+- Both share one setpoint on the battery: setting one sets the other to 0.
+- The battery can't report the setpoint back: the sliders show the last
+  value set from Home Assistant (also by the buttons and actions), 0 after
+  a restart.
+- The maximum is the battery's maximum power (on a cascade master the
+  whole cascade's).
 
 ## Discharging blocked
 "Discharging blocked" is on while the battery doesn't allow discharging,
