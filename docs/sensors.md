@@ -215,5 +215,23 @@ a white LED as a grey icon so it stays visible on a light theme. Both cards
 take the color and animation from the state (`pulsing_white` etc.), so you
 can try them out by setting the state in Developer tools → States.
 
+The [sonnenBatterie Eclipse Card](https://github.com/TableByteStudio/sonnenbatterie-eclipse-card)
+(a community card made for this integration) draws the whole ring, with its
+color and animation, plus the charge level and power. It finds the battery's
+sensors through the device, so you only pick the battery in the card's
+editor. Install it in _Settings → Marketplace_ as a custom repository of type
+"Dashboard" (`https://github.com/TableByteStudio/sonnenbatterie-eclipse-card`),
+then add it like this (the device id is filled in by the editor):
+
+```yaml
+type: custom:sonnenbatterie-eclipse-card
+device_id: 0123456789abcdef
+style: realistic
+```
+
+Without the "Status LED" sensor (before version 2026.12.4) it guesses the
+ring from the system status and battery care. See its README for all
+options.
+
 ---
 [← Back to the README](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/README.md)
