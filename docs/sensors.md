@@ -167,5 +167,48 @@ color: >-
 The card shows the animation as text ("Pulsing", "Blinking", …); it doesn't
 animate the icon.
 
+With [button-card](https://github.com/custom-cards/button-card) (7.x), the
+icon also pulses, blinks or rotates like the ring:
+
+```yaml
+type: custom:button-card
+entity: sensor.sonnenbatterie_status_led
+name: Status LED
+show_state: true
+state_display: "[[[ return helpers.localize(entity) ]]]"
+icon: |
+  [[[
+    if (entity.state === 'off') return 'mdi:led-off';
+    if (entity.attributes.animation === 'rotating') return 'mdi:loading';
+    return 'mdi:led-on';
+  ]]]
+extra_styles: |
+  @keyframes sb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+  @keyframes sb-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+  @keyframes sb-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+styles:
+  icon:
+    - color: |
+        [[[
+          const colors = {white: '#ffffff', green: '#43a047', orange: '#fb8c00',
+                          red: '#e53935', blue: '#1e88e5', purple: '#8e24aa',
+                          sonnengradient: '#f4a100'};
+          return colors[entity.attributes.color] || 'var(--disabled-text-color)';
+        ]]]
+    # keeps a white LED visible on a light theme
+    - filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6))
+    - animation: |
+        [[[
+          const animation = entity.attributes.animation;
+          if (animation === 'pulsing') return 'sb-pulse 2s ease-in-out infinite';
+          if (animation === 'blinking') return 'sb-blink 1s infinite';
+          if (animation === 'rotating') return 'sb-rotate 2s linear infinite';
+          return 'none';
+        ]]]
+```
+
+The speeds are approximations; the battery doesn't report how fast the ring
+pulses or blinks. "Rotating sonnen gradient" shows as a rotating orange arc.
+
 ---
 [← Back to the README](https://github.com/weltmeyer/ha_sonnenbatterie/blob/master/README.md)
