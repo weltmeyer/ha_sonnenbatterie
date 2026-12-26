@@ -2,8 +2,12 @@
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.sonnenbatterie.const import DOMAIN
+from custom_components.sonnenbatterie.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 
 from .fake_battery import TOKEN
 from .helpers import control_id, coordinator, refresh, sensor_id, state
@@ -82,6 +86,28 @@ async def test_wrong_token_still_fails(hass, make_battery):
     # the last known values are kept for a while (maintenance window logic), but they are not fresh
     assert not coord.has_fresh_data
     assert coord._v2_inverter_supported
+
+
+async def test_without_the_login_only_endpoints(hass, make_battery):
+    """Like the real battery: the static token is refused on the v1-only endpoints.
+    The setup, the discharge sensor and the diagnostics download still work."""
+    battery = await make_battery("single", write_access=True)
+    for path in ("battery_system", "system_data", "json_api/json_api_configuration"):
+        battery.set_error(path, 401)
+    entry = await add_with_api_key(hass, battery)
+    assert entry.state is ConfigEntryState.LOADED
+    await refresh(hass, entry, slow=True)
+    coord = coordinator(hass, entry)
+    assert coord.last_update_success
+    blocked = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"binary_sensor.sonnenbatterie_{coord.serial}_discharge_not_allowed")
+    assert state(hass, blocked) == "off"
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    assert result["entry"]["data"]["auth_token"] == "**REDACTED**"
+    assert result["coordinator"]["writes_via"] == "auth_token"
+    assert battery.address not in str(result)
+    assert battery.logins == 0
 
 
 async def test_read_back_follows_a_change_made_elsewhere(hass, make_battery):

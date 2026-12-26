@@ -1,10 +1,14 @@
+<!-- ha-marketplace:exclude-start -->
 [![hacs_badge][hacsbadge]][hacs] [![hainstall][hainstallbadge]][hainstall]
+<!-- ha-marketplace:exclude-end -->
 # ha_sonnenbatterie
 Homeassistant integration to show many stats of Sonnenbatterie
 that should work with current versions of Sonnenbatterie.
 
+<!-- ha-marketplace:exclude-start -->
 [![Validate with hassfest](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/hassfest.yaml/badge.svg)](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/hassfest.yaml)
 [![Validate with HACS](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/validate.yaml/badge.svg)](https://github.com/fjonson95/ha_sonnenbatterie/actions/workflows/validate.yaml)
+<!-- ha-marketplace:exclude-end -->
 
 > [!NOTE]
 > This is a fork of [weltmeyer/ha_sonnenbatterie](https://github.com/weltmeyer/ha_sonnenbatterie),
@@ -22,6 +26,7 @@ that should work with current versions of Sonnenbatterie.
 ### Won't work with older Batteries
 * ex. model 9.2 eco from 2014 not working
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 Requires **Home Assistant 2025.5** or newer. On older versions HACS keeps the
@@ -76,10 +81,14 @@ repository in either of them:
 6. Restart Home Assistant
 7. Setup the sonnenbatterie custom integration as described below (see [Adding or enabling the integration](#adding-or-enabling-the-integration))
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Adding or enabling the integration
 
+<!-- ha-marketplace:exclude-start -->
 > [!IMPORTANT]
 > The integration must be [installed](#installation) before you can start to add or enable it!
+<!-- ha-marketplace:exclude-end -->
 
 ### 1) My Home Assistant
 
@@ -94,7 +103,7 @@ Just click the following Button to start the configuration automatically:
 - Search for "sonnenbatterie", select the correct entry and click on it
 - This starts the configuration of a new Sonnenbatterie instance. Make sure to
   - provide the correct IP address of your Sonnenbatterie within your network
-  - set the update interval to a reasonable value
+  - set the update interval to a reasonable value (default 30 s, minimum 1 s)
 
 ### Authentication
 
@@ -486,20 +495,25 @@ Depending on the software on and the operating mode of your Sonnenbatterie some
 sonsors may not be available. The integration does its best to collect as many
 values as possible.
 
-If you feel that your Sonnenbatterie doesn't provide a sensor you think it 
-should, you can enable a "Debug Mode" from
+If you feel that your Sonnenbatterie doesn't provide a sensor you think it
+should, or something doesn't work as expected, please download the
+diagnostics from
 
-_Settings -> Devices & Services -> Integrations -> Sonnenbatterie -> (...) -> Reconfigure_
+_Settings -> Devices & Services -> Integrations -> Sonnenbatterie -> (⋮) -> Download diagnostics_
 
-Then restart HomeAssistant and watch the logs.
-You'll get the full data that's returned by your Sonnenbatterie there. 
-Please put those logs along with the setting you want monitored into 
-[a new issue](https://github.com/fjonson95/ha_sonnenbatterie/issues).
+and attach the file to
+[a new issue](https://github.com/fjonson95/ha_sonnenbatterie/issues), along
+with what you'd like to see or what went wrong. The file contains the full
+data returned by your Sonnenbatterie, the integration's state and its
+entities. Serial numbers and IP addresses are replaced by placeholders
+(`serial_1`, `ip_1`, …), passwords and tokens are removed. In a cascade,
+please download it for the master and for each slave.
 
 
 ## Screenshots :)
 ![image](https://user-images.githubusercontent.com/1668465/78452159-ed2d7d80-7689-11ea-9e30-3a66ecc2372a.png)
 
+<!-- ha-marketplace:exclude-start -->
 ## Development
 The tests run a real Home Assistant core against simulated batteries
 (`tests/fake_battery.py`), built from real sb_info reports with all serial
@@ -515,6 +529,8 @@ The dev container (`.devcontainer`, for VS Code and Zed) installs both.
 
 GitHub runs them on two Home Assistant versions: the one in `requirements.txt`
 and the minimum in `hacs.json` (`requirements_test_min.txt`, Python 3.13).
+
+<!-- ha-marketplace:exclude-end -->
 
 ---
 [hacs]: https://hacs.xyz

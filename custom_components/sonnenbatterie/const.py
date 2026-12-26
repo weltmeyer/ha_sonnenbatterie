@@ -15,8 +15,10 @@ ATTR_SONNEN_DEBUG = "sonnenbatterie_debug"
 DOMAIN = "sonnenbatterie"
 
 DEFAULT_SCAN_INTERVAL = 30
-# Shorter intervals overload the battery's small embedded webserver
-MIN_SCAN_INTERVAL = 10
+# Below 10 s at the user's own risk (#184): cycles never overlap (the next one
+# is scheduled after the previous finished), but the battery's small embedded
+# webserver gets little rest
+MIN_SCAN_INTERVAL = 1
 DEFAULT_SONNEN_DEBUG = False
 
 LOGGER = logging.getLogger(__package__)

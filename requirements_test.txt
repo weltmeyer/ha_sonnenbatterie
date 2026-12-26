@@ -2,3 +2,6 @@
 # Home Assistant version; keep it in line with requirements.txt.
 pytest-homeassistant-custom-component==0.13.375
 sonnenbatterie==0.8.0
+# pip doesn't apply Home Assistant's package constraints: habluetooth 10
+# removed recover_adapter, which the plugin patches for every test
+habluetooth==7.1.2

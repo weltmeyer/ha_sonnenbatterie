@@ -18,8 +18,11 @@ from homeassistant.helpers.selector import (
 
 from sonnenbatterie import AsyncSonnenBatterie
 
+from . import login_guard
+
 # pylint: disable=unused-wildcard-import
 from .const import *
+from .coordinator import read_serial
 
 from .token_client import TokenSonnenBatterie
 
@@ -68,18 +71,9 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             password = user_input[CONF_PASSWORD]
             ipaddress = user_input[CONF_IP_ADDRESS]
 
-            # noinspection PyBroadException
-            try:
-                sb_serial = await self._internal_setup(username, password, ipaddress)
-
-            except Exception:  # noqa: BLE001 - any failure: show the connection error
-                e = traceback.format_exc()
-                LOGGER.error(f"Unable to connect to sonnenbatterie: {e}")
-                return self.async_show_form(
-                    step_id="login",
-                    data_schema=self.CONFIG_SCHEMA_LOGIN,
-                    errors={"base": "connection_error"},
-                )
+            sb_serial, errors = await self._login(username, password, ipaddress)
+            if errors:
+                return self._show_form(errors, ipaddress)
 
             unique_id = f"{DOMAIN}-{sb_serial}"
             await self.async_set_unique_id(unique_id)
@@ -187,18 +181,13 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
             }
         )
-        placeholders = {"serial": serial, "ip_address": ipaddress}
+        placeholders = {"serial": serial, "ip_address": ipaddress, "minutes": "0"}
         errors = {}
         if user_input is not None:
-            # noinspection PyBroadException
-            try:
-                sb_serial = await self._internal_setup(
-                    user_input[CONF_USERNAME], user_input[CONF_PASSWORD], ipaddress)
-            except Exception as e:  # noqa: BLE001
-                LOGGER.warning(f"Unable to log in to cascade slave {serial}: {type(e).__name__}: {e}")
-                LOGGER.debug(traceback.format_exc())
-                errors["base"] = "connection_error"
-            else:
+            sb_serial, errors = await self._login(
+                user_input[CONF_USERNAME], user_input[CONF_PASSWORD], ipaddress)
+            placeholders["minutes"] = str(login_guard.blocked_minutes(self.hass, ipaddress))
+            if not errors:
                 if str(sb_serial) != str(serial):
                     return self.async_abort(reason="wrong_device")
                 return self.async_create_entry(
@@ -251,8 +240,7 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 ): SECRET,
                 vol.Required(
                     CONF_SCAN_INTERVAL,
-                    default=max(MIN_SCAN_INTERVAL,
-                                entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL)
+                    default=entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL
                 ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
                 vol.Optional(
                     ATTR_SONNEN_DEBUG,
@@ -263,23 +251,20 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             LOGGER.debug(f"Reconfiguring {entry} (login)")
-            # noinspection PyBroadException
-            try:
-                sb_serial = await self._internal_setup(
-                    user_input[CONF_USERNAME],
-                    user_input[CONF_PASSWORD],
-                    user_input[CONF_IP_ADDRESS]
-                )
-                # only used to verify the connection here, the entry keeps its
-                # existing serial number (changing it would orphan every
-                # existing entity's unique_id)
-            except Exception:  # noqa: BLE001 - any failure: show the connection error
-                e = traceback.format_exc()
-                LOGGER.error(f"Unable to connect to sonnenbatterie: {e}")
+            # only used to verify the connection here, the entry keeps its
+            # existing serial number (changing it would orphan every
+            # existing entity's unique_id)
+            sb_serial, errors = await self._login(
+                user_input[CONF_USERNAME],
+                user_input[CONF_PASSWORD],
+                user_input[CONF_IP_ADDRESS]
+            )
+            if errors:
                 return self.async_show_form(
                     step_id="reconfigure_login",
                     data_schema=schema_reconf,
-                    errors={"base": "connection_error"},
+                    errors=errors,
+                    description_placeholders=self._minutes(user_input[CONF_IP_ADDRESS]),
                 )
 
             return self.async_update_reload_and_abort(
@@ -354,12 +339,66 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
 
+    async def async_step_reauth(self, entry_data):
+        """The battery rejected the login (wrong password, or logins blocked
+        after too many failed attempts): no more logins until the user
+        confirms or corrects the password (#186)."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input=None):
+        entry = self._get_reauth_entry()
+        host = entry.data[CONF_IP_ADDRESS]
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_USERNAME, default=entry.data.get(CONF_USERNAME) or "User"):
+                    vol.In(["User", "Installer"]),
+                vol.Required(CONF_PASSWORD, default=entry.data.get(CONF_PASSWORD) or ""): SECRET,
+            }
+        )
+        errors = {}
+        if user_input is not None:
+            sb_serial, errors = await self._login(
+                user_input[CONF_USERNAME], user_input[CONF_PASSWORD], host)
+            if not errors:
+                if entry.data.get(CONF_SERIAL_NUMBER) and str(sb_serial) != str(entry.data[CONF_SERIAL_NUMBER]):
+                    return self.async_abort(reason="wrong_device")
+                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"ip_address": host, **self._minutes(host)},
+        )
+
+    def _minutes(self, host: str) -> dict:
+        return {"minutes": str(login_guard.blocked_minutes(self.hass, host))}
+
+    async def _login(self, username, password, host) -> tuple[str | None, dict]:
+        """Log in once and read the serial number: (serial, {}) or (None, errors).
+        No login while the battery blocks logins: each attempt extends the block."""
+        if login_guard.blocked_minutes(self.hass, host):
+            return None, {"base": "login_blocked"}
+        # noinspection PyBroadException
+        try:
+            serial = await self._internal_setup(username, password, host)
+        except Exception as e:  # noqa: BLE001 - any other failure: connection error
+            if login_guard.is_rejected_login(e):
+                login_guard.note_rejected(self.hass, host, e)
+                LOGGER.warning(f"Sonnenbatterie at {host} rejected the login: {e}")
+                if login_guard.blocked_minutes(self.hass, host):
+                    return None, {"base": "login_blocked"}
+                return None, {"base": "invalid_credentials"}
+            LOGGER.error(f"Unable to connect to sonnenbatterie: {traceback.format_exc()}")
+            return None, {"base": "connection_error"}
+        login_guard.note_success(self.hass, host)
+        return serial, {}
+
     @staticmethod
     async def _internal_setup(_username, _password, _ipaddress):
         sb_test = AsyncSonnenBatterie(_username, _password, _ipaddress)
         try:
             await sb_test.login()
-            return (await sb_test.get_systemdata()).get("DE_Ticket_Number", "Unknown")
+            return await read_serial(sb_test) or "Unknown"
         finally:
             # also after a failed login: closes the HTTP session
             await sb_test.logout()
@@ -378,12 +417,13 @@ class SonnenbatterieFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return systemdata.get("DE_Ticket_Number") or f"apikey-{_ipaddress}"
 
     @callback
-    def _show_form(self, errors=None):
+    def _show_form(self, errors=None, host=None):
         """Show the form to the user."""
         return self.async_show_form(
             step_id="login",
             data_schema=self.CONFIG_SCHEMA_LOGIN,
             errors=errors if errors else {},
+            description_placeholders=self._minutes(host) if host else {"minutes": "0"},
         )
 
 """" rustydust_241226: disabled since all the options have now been moved

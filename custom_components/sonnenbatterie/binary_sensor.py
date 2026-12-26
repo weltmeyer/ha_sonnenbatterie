@@ -54,6 +54,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: SonnenbatterieCon
 class SonnenbatterieBinarySensor(SonnenBaseEntity, BinarySensorEntity):
     """Represent a SonnenBatterie binary sensor."""
 
+    # change with every update: not worth a database row each time
+    _unrecorded_attributes = frozenset({"discharge_current_limit", "minimum_cell_voltage", "modules"})
+
     def __init__(
         self,
         coordinator: SonnenbatterieCoordinator,
@@ -71,6 +74,11 @@ class SonnenbatterieBinarySensor(SonnenBaseEntity, BinarySensorEntity):
         """Return true if the fault/condition is present."""
         return self.entity_description.value_fn(self.coordinator)
 
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        if self.entity_description.attrs_fn is None:
+            return None
+        return self.entity_description.attrs_fn(self.coordinator)
 
 class SonnenbatterieIoBinarySensor(SonnenbatterieBinarySensor):
     """A digital input/output pin of the battery controller (/api/v2/io)."""

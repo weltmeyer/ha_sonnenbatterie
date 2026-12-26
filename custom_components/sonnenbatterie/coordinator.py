@@ -1,4 +1,5 @@
 import asyncio
+import math
 import sys
 import traceback
 from dataclasses import dataclass
@@ -15,13 +16,21 @@ from homeassistant.const import (
     CONF_USERNAME,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import discovery_flow
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+try:
+    # logged at info instead of error level (Home Assistant 2026.12+)
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:  # older Home Assistant
+    UpdateFailedUnreachable = UpdateFailed
+
 from sonnenbatterie import AsyncSonnenBatterie
 
+from . import login_guard
 from .const import (
     ATTR_SONNEN_DEBUG,
     CASCADE_ROLES,
@@ -37,6 +46,30 @@ from .const import (
     ROLE_SLAVE,
 )
 from .token_client import TokenSonnenBatterie
+
+
+def system_data_unavailable(e: Exception) -> bool:
+    """/api/system_data is optional: some batteries answer it with a server
+    error or not at all while every other endpoint works (#180, firmware
+    1.40.5). Its values (serial, model, cascade role) are also in
+    battery_system and v2/configurations."""
+    return ((isinstance(e, aiohttp.ClientResponseError) and e.status >= 500)
+            or isinstance(e, TimeoutError))
+
+
+async def read_serial(sb: AsyncSonnenBatterie) -> str | None:
+    """The battery's serial number: system_data's DE_Ticket_Number, or the
+    same value from battery_system if system_data isn't available."""
+    try:
+        if serial := (await sb.get_systemdata()).get("DE_Ticket_Number"):
+            return str(serial)
+    except Exception as e:  # re-raised unless system_data is the problem
+        if not system_data_unavailable(e):
+            raise
+        LOGGER.info(f"Sonnenbatterie: /api/system_data not available ({type(e).__name__}: {e}), "
+                    "serial number taken from battery_system instead")
+    serial = (await sb.get_batterysystem()).get("battery_system", {}).get("system", {}).get("serial")
+    return str(serial) if serial else None
 
 
 def _v2_write_class():
@@ -63,6 +96,9 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     # The system/config endpoints change rarely — poll them only every Nth cycle
     # so the battery's small embedded webserver isn't saturated with static reads.
     SLOW_POLL_EVERY = 6
+    # ... and not more often than this, also with short update intervals (the
+    # default 30 s interval gives exactly this)
+    SLOW_POLL_MIN_SECONDS = 180
 
     # After a setpoint write the inverter needs a moment (observed: applied
     # somewhere within 5 s) before latestdata.SetPoint_W shows the new value.
@@ -100,12 +136,15 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         self._cycle_count = 0   # schedules the rarely-changing endpoints
         self._discovered = {}   # cascade master: slave serial -> IP a discovery was started for
         self._v2_inverter_supported = True
+        self._system_data_failed = False
         self._base_interval = timedelta(seconds=max(
             MIN_SCAN_INTERVAL,
             config_entry.data.get(CONF_SCAN_INTERVAL) or DEFAULT_SCAN_INTERVAL))
         self._write_seq = 0     # counts setpoint writes, see after_write()
         self._settling = False
         self._settle_task = None
+        self._slow_every = max(self.SLOW_POLL_EVERY, math.ceil(
+            self.SLOW_POLL_MIN_SECONDS / self._base_interval.total_seconds()))
 
         """ public attributes """
         # Serializes ALL device I/O (poll bursts, entity writes, services): the
@@ -166,7 +205,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         # mode (the static Auth-Token isn't accepted there), so fall back to
         # "unknown" instead of crashing.
         system_data = self.latestData.get("battery_system", {}).get("battery_system", {})
-        system_info = self.latestData.get("system_data", {})
+        system_info = self.latestData.get("system_data") or {}
         configurations = self.latestData.get("configurations", {})
 
         software_version = system_data.get('software', {}).get('software_version') or configurations.get('DE_Software', 'unknown')
@@ -177,7 +216,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             identifiers={(DOMAIN, self._config_entry.entry_id)},
             configuration_url=f"http://{self._config_entry.data[CONF_IP_ADDRESS]}/",
             manufacturer="Sonnen",
-            model=system_info.get("ERP_ArticleName", "unknown"),
+            model=(system_info.get("ERP_ArticleName")
+                   or system_data.get("system", {}).get("model_name") or "unknown"),
             name=f"{DOMAIN} {self.serial}",
             serial_number=f"{self.serial}",
             sw_version=f"{software_version} ({firmware_version})",
@@ -197,6 +237,20 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         """A cascade's slave: only reports its own unit (no meters) and is
         controlled by the master, so its entry is read-only."""
         return self.cascading_role == ROLE_SLAVE
+
+    def diagnostics_state(self) -> dict:
+        """The coordinator's state for the diagnostics download."""
+        return {
+            "last_update_success": self.last_update_success,
+            "last_exception": repr(self.last_exception) if self.last_exception else None,
+            "update_interval": self.update_interval.total_seconds() if self.update_interval else None,
+            "consecutive_failures": self._failures,
+            "cascading_role": self.cascading_role,
+            "system_data_available": not self._system_data_failed,
+            "v2_inverter_supported": self._v2_inverter_supported,
+            "writes_via": "auth_token" if self._write_v2 else "session",
+            "setpoints": dict(self.setpoints),
+        }
 
     def populate_battery_info(self):
         """ some manually calculated values """
@@ -285,14 +339,28 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             return  # static token never expires - nothing to log in
 
         if self._last_login == 0 or getattr(self.sbconn, "sb2", None) is None:
-            async with asyncio.timeout(self.TIMEOUT_TOTAL):
-                # not a bare except: that would also swallow the cancellation
-                # asyncio.timeout() uses, and login() would run unbounded
-                try:
-                    await self.sbconn.logout()
-                except Exception as e:  # noqa: BLE001 - the old session may be gone already
-                    LOGGER.debug(f"logout before login failed: {type(e).__name__}: {e}")
-                await self.sbconn.login()
+            # After a rejected login, every further attempt may extend the
+            # battery's login block: stop and ask for the password (#186).
+            # Remembered per address, also across setup retries and reloads.
+            host = self._config_entry.data[CONF_IP_ADDRESS]
+            if login_guard.gave_up(self.hass, host):
+                raise ConfigEntryAuthFailed(login_guard.reason(self.hass, host))
+            try:
+                async with asyncio.timeout(self.TIMEOUT_TOTAL):
+                    # not a bare except: that would also swallow the cancellation
+                    # asyncio.timeout() uses, and login() would run unbounded
+                    try:
+                        await self.sbconn.logout()
+                    except Exception as e:  # noqa: BLE001 - the old session may be gone already
+                        LOGGER.debug(f"logout before login failed: {type(e).__name__}: {e}")
+                    await self.sbconn.login()
+            except Exception as e:
+                if login_guard.is_rejected_login(e):
+                    login_guard.note_rejected(self.hass, host, e)
+                    if login_guard.gave_up(self.hass, host):
+                        raise ConfigEntryAuthFailed(login_guard.reason(self.hass, host)) from e
+                raise
+            login_guard.note_success(self.hass, host)
             self._relax_timeouts(self.sbconn, getattr(self.sbconn, "sb2", None))
             self._last_login = time()
 
@@ -329,11 +397,39 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
         self._failures = 0
         self.update_interval = self._base_interval
 
+    @staticmethod
+    def _is_unreachable(e: Exception) -> bool:
+        """No answer at all: connection refused or reset, no route, timeout.
+        Not an HTTP error status, which is an answer."""
+        return isinstance(e, (aiohttp.ClientConnectionError, TimeoutError, OSError))
+
+    async def _update_system_data(self):
+        """system_data is optional (#180): if the battery answers it with a
+        server error or not at all, keep the last values, if any, and go on
+        with the other endpoints."""
+        try:
+            self.latestData["system_data"] = await self.sbconn.get_systemdata()
+        except Exception as e:  # re-raised unless system_data is the problem
+            if not system_data_unavailable(e):
+                raise
+            if not self._system_data_failed:
+                LOGGER.info(f"Sonnenbatterie at {self._config_entry.data[CONF_IP_ADDRESS]}: "
+                            f"/api/system_data not available ({type(e).__name__}: {e}), "
+                            "model and cascade role are taken from the other endpoints")
+            self._system_data_failed = True
+        else:
+            if self._system_data_failed:
+                LOGGER.info(f"Sonnenbatterie at {self._config_entry.data[CONF_IP_ADDRESS]}: "
+                            "/api/system_data available again")
+            self._system_data_failed = False
+
     def _handle_update_error(self, e: Exception):
         """Tolerate the battery's daily maintenance window: keep the last known
         values for up to MAINTENANCE_GRACE seconds, back off polling meanwhile,
         and raise UpdateFailed (entities unavailable, logged once by the
-        coordinator) for longer outages or if there's no data to fall back to."""
+        coordinator) for longer outages or if there's no data to fall back to.
+        If the battery can't be reached at all (switched off, network down),
+        UpdateFailedUnreachable: logged at info level, not as an error."""
         LOGGER.debug(traceback.format_exc())
         if self._is_auth_error(e):
             self._last_login = 0    # session token invalid -> fresh login next try
@@ -357,7 +453,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
 
         elapsed = now - self._last_error
         if elapsed > self.MAINTENANCE_GRACE or not self._has_data():
-            raise UpdateFailed(
+            failed = UpdateFailedUnreachable if self._is_unreachable(e) else UpdateFailed
+            raise failed(
                 f"Unable to connect to Sonnenbatterie at {self._config_entry.data[CONF_IP_ADDRESS]} "
                 f"for {int(elapsed)} seconds: {reason}") from e
 
@@ -458,7 +555,7 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     async def _update_locked(self):
         LOGGER.debug(f"COORDINATOR - async_update_data: {self.safe_config}")
         slow_due = (not self.latestData
-                    or self._cycle_count % self.SLOW_POLL_EVERY == 0)
+                    or self._cycle_count % self._slow_every == 0)
         self._cycle_count += 1
         try:
             await self._ensure_login()
@@ -479,7 +576,13 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
                 self.latestData["v2_inverter"] = await self._get_v2_inverter()
 
             if slow_due:
+                # battery_system, system_data and api_configuration only exist with a
+                # login; in API-key mode the client returns empty values for them
+                # instead of raising
+                self.latestData["battery_system"] = await self.sbconn.get_batterysystem()
+                await self._update_system_data()
                 self.latestData["configurations"] = await self.sbconn.sb2.get_configurations()
+                self.latestData["api_configuration"] = await self.sbconn.get_api_configuration()
                 # fault flags rarely change; the ~3.3KB payload is the largest of any
                 # endpoint we poll, so keep it on the slow cadence with the other
                 # diagnostic/config data rather than fetching it every cycle
@@ -489,13 +592,6 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
                 if io_data := await self._safe_fetch(self.sbconn.sb2.get_io_data()):
                     self.latestData["io"] = io_data
 
-                # Legacy v1-only endpoints (no v2 equivalent): fetched independently
-                # so one of them failing (e.g. rejected by the firmware in
-                # token-only mode) can't prevent the more important data above
-                # from being stored.
-                self.latestData["battery_system"] = await self._safe_fetch(self.sbconn.get_batterysystem())
-                self.latestData["system_data"] = await self._safe_fetch(self.sbconn.get_systemdata())
-                self.latestData["api_configuration"] = await self._safe_fetch(self.sbconn.get_api_configuration())
                 # commissioning_settings is v1-only and only read by tou_max_power
                 # (which is never created in token-only mode) and the TOU limit
                 # default in __init__ - skip the request there, it just loads the
@@ -507,6 +603,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
                 if self.cascading_role == ROLE_MASTER and not self._token_only:
                     await self._update_cascade()
 
+        except ConfigEntryAuthFailed:
+            raise   # stops polling, Home Assistant asks for the password
         except Exception as e:  # noqa: BLE001 - every failed update is handled alike
             # raises UpdateFailed unless within the maintenance grace period,
             # in which case the last known values are served below
@@ -541,6 +639,8 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
     def _retryable(cls, e: Exception) -> bool:
         """Worth one more try: a dropped session, a server error, a timeout or
         a lost connection. Not a request the battery rejected (e.g. 400)."""
+        if login_guard.is_rejected_login(e):
+            return False    # a second login would only count as another wrong password
         if isinstance(e, aiohttp.ClientResponseError):
             return cls._is_auth_error(e) or e.status >= 500
         return isinstance(e, (aiohttp.ClientError, TimeoutError, RuntimeError))
@@ -693,10 +793,12 @@ class SonnenbatterieCoordinator(DataUpdateCoordinator):
             LOGGER.warning(f"Powermeter data:\n{self.latestData['powermeter']}")
             LOGGER.warning(f"Battery system data:\n{self.latestData['battery_system']}")
             LOGGER.warning(f"Inverted:\n{self.latestData['inverter']}")
-            LOGGER.warning(f"System data:\n{self.latestData['system_data']}")
+            LOGGER.warning(f"System data:\n{self.latestData.get('system_data')}")
             LOGGER.warning(f"Status:\n{self.latestData['status']}")
             LOGGER.warning(f"Battery:\n{self.latestData['battery']}")
-            LOGGER.warning(f"API-Config:\n{self.latestData['api_configuration']}")
+            api_config = {k: ("***" if k == "IN_LocalAPIToken" else v)
+                          for k, v in (self.latestData.get("api_configuration") or {}).items()}
+            LOGGER.warning(f"API-Config:\n{api_config}")
             self._fullLogsAlreadySent = True
 
 

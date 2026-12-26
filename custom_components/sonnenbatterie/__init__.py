@@ -9,7 +9,7 @@ from homeassistant.core import (
     HomeAssistant,
     SupportsResponse,
 )
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
 
 from sonnenbatterie import AsyncSonnenBatterie
@@ -19,6 +19,7 @@ from .coordinator import (
     SonnenbatterieConfigEntry,
     SonnenbatterieCoordinator,
     SonnenbatterieData,
+    read_serial,
 )
 from .sensor_list import SENSORS
 from .service import SonnenbatterieService
@@ -82,9 +83,10 @@ async def _get_serial_number(config_entry: ConfigEntry) -> str:
 
     sb_conn = AsyncSonnenBatterie(username, password, ipaddress)
     await sb_conn.logout()
-    sysdata = await sb_conn.get_systemdata()
-    await sb_conn.logout()
-    return sysdata.get("DE_Ticket_Number", "sru-unknown")
+    try:
+        return await read_serial(sb_conn) or "sru-unknown"
+    finally:
+        await sb_conn.logout()
 
 def _migrate_control_unique_ids(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
     """Up to 2026.3.2 the numbers, the select and the buttons used their
@@ -161,6 +163,11 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: SonnenbatterieCon
     # calls SonnenbatterieCoordinator._async_update_data()
     await sb_coordinator.async_refresh()
     if not sb_coordinator.last_update_success:
+        # the entry won't be unloaded: close the HTTP session now
+        await sb_coordinator.aclose()
+        if isinstance(sb_coordinator.last_exception, ConfigEntryAuthFailed):
+            # no setup retries (each one a login): wait for the password
+            raise sb_coordinator.last_exception
         raise ConfigEntryNotReady
     else:
         await sb_coordinator.fetch_sonnenbatterie_on_startup()

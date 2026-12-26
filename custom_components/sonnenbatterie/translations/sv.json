@@ -3,12 +3,14 @@
         "abort": {
             "single_instance_allowed": "Endast en Sonnenbatterie-konfiguration tillåten.",
             "already_configured": "Det här batteriet är redan konfigurerat.",
-            "wrong_device": "Batteriet på den här adressen har ett annat serienummer än det kaskadmastern listade."
+            "wrong_device": "Batteriet på den här adressen har ett annat serienummer än det kaskadmastern listade.",
+            "reauth_successful": "Inloggningen fungerar igen."
         },
         "error": {
             "connection_error": "Det gick inte att ansluta till Sonnenbatterie",
             "identifier_exists": "Kontot finns redan",
-            "invalid_credentials": "Ogiltig inloggning"
+            "invalid_credentials": "Ogiltig inloggning",
+            "login_blocked": "Batteriet blockerar inloggningar i {minutes} min till efter för många misslyckade försök. Varje nytt försök förlänger spärren, så vänta tills den är över."
         },
         "step": {
             "user": {
@@ -28,7 +30,10 @@
                     "sonnenbatterie_debug": "Debugläge (fler loggposter)"
                 },
                 "title": "Konfigurera ditt Sonnenbatterie",
-                "description": "Lösenordet hittar du normalt på sidan av din sonnenbatterie, nära huvudbrytaren."
+                "description": "Lösenordet hittar du normalt på sidan av din sonnenbatterie, nära huvudbrytaren.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, minst 1 s."
+                }
             },
             "api_key": {
                 "data": {
@@ -57,7 +62,10 @@
                     "sonnenbatterie_debug": "Debugläge (fler loggposter)"
                 },
                 "title": "Konfigurera din Sonnenbatterie",
-                "description": "Lösenordet hittar du normalt på sidan av din sonnenbatterie, nära huvudbrytaren."
+                "description": "Lösenordet hittar du normalt på sidan av din sonnenbatterie, nära huvudbrytaren.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, minst 1 s."
+                }
             },
             "reconfigure_api_key": {
                 "data": {
@@ -76,6 +84,17 @@
                     "username": "Användare",
                     "password": "Lösenord",
                     "scan_interval": "Uppdateringsintervall (sekunder)"
+                },
+                "data_description": {
+                    "scan_interval": "Standard 30 s, minst 1 s."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Logga in på din Sonnenbatterie igen",
+                "description": "Batteriet på {ip_address} nekade inloggningen, så integrationen har slutat logga in: efter några felaktiga lösenord blockerar batteriet inloggningar, och varje nytt försök förlänger spärren.\n\nKontrollera lösenordet (står oftast på en etikett på batteriet). Om batteriet blockerar inloggningar, vänta tills spärren är över innan du försöker igen.",
+                "data": {
+                    "username": "Användare",
+                    "password": "Lösenord"
                 }
             }
         }
@@ -317,6 +336,9 @@
             },
             "latestdata_full_charge_request": {
                 "name": "Full laddning begärd"
+            },
+            "discharge_not_allowed": {
+                "name": "Urladdning blockerad"
             }
         }
     },

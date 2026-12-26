@@ -3,12 +3,14 @@
         "abort": {
             "single_instance_allowed": "Only one Sonnenbatterie configuration allowed.",
             "already_configured": "This Sonnenbatterie is already configured.",
-            "wrong_device": "The battery at this address has a different serial number than the one the cascade master listed."
+            "wrong_device": "The battery at this address has a different serial number than the one the cascade master listed.",
+            "reauth_successful": "Login works again."
         },
         "error": {
             "connection_error": "No connection to the Sonnenbatterie could be established",
             "identifier_exists": "Account already exists",
-            "invalid_credentials": "Invalid login"
+            "invalid_credentials": "The battery rejected the login: please check user and password.",
+            "login_blocked": "The battery blocks logins for another {minutes} min after too many failed attempts. Every further attempt extends the block, so please wait until it's over."
         },
         "step": {
             "user": {
@@ -28,7 +30,10 @@
                     "sonnenbatterie_debug": "Debug mode (more log entries)"
                 },
                 "title": "Configure your Sonnenbatterie",
-                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch."
+                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch.",
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
+                }
             },
             "api_key": {
                 "data": {
@@ -57,7 +62,10 @@
                     "sonnenbatterie_debug": "Debug mode (more log entries)"
                 },
                 "title": "Configure your Sonnenbatterie",
-                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch."
+                "description": "Normally you find your password on the side of your sonnenbatterie near the main switch.",
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
+                }
             },
             "reconfigure_api_key": {
                 "data": {
@@ -76,6 +84,17 @@
                     "username": "User",
                     "password": "Password",
                     "scan_interval": "Update interval (seconds)"
+                },
+                "data_description": {
+                    "scan_interval": "Default 30 s, minimum 1 s."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Log in to your Sonnenbatterie again",
+                "description": "The battery at {ip_address} rejected the login, so the integration stopped logging in: after a few wrong passwords the battery blocks logins, and every further attempt extends the block.\n\nPlease check the password (usually on a label on the battery). If the battery blocks logins, wait until the block is over before trying again.",
+                "data": {
+                    "username": "User",
+                    "password": "Password"
                 }
             }
         }
@@ -117,7 +136,7 @@
         "sensor": {
             "state_sonnenbatterie": {
                 "name": "Sonnenbatterie",
-                 "state": {
+                "state": {
                     "standby": "Standby",
                     "charging": "Charging",
                     "discharging": "Discharging"
@@ -141,7 +160,7 @@
             "state_grid_out": {
                 "name": "Grid out power"
             },
-             "state_net_frequency": {
+            "state_net_frequency": {
                 "name": "Net frequency"
             },
             "state_battery_inout": {
@@ -300,6 +319,9 @@
             }
         },
         "binary_sensor": {
+            "discharge_not_allowed": {
+                "name": "Discharging blocked"
+            },
             "latestdata_inverter_over_temperature": {
                 "name": "Inverter over temperature"
             },
@@ -442,7 +464,7 @@
             "name": "Get charging schedule",
             "description": "Returns the charging schedules currently stored in the Sonnenbatterie's configuration",
             "fields": {
-                    "device_id": {
+                "device_id": {
                     "description": "HomeAssistant Id of the target device",
                     "name": "Device Id",
                     "example": "1234567890"

@@ -3,12 +3,14 @@
         "abort": {
             "single_instance_allowed": "Es ist nur eine einzige Konfiguration von Sonnenbatterie erlaubt.",
             "already_configured": "Diese Sonnenbatterie ist bereits eingerichtet.",
-            "wrong_device": "Die Batterie unter dieser Adresse hat eine andere Seriennummer als die vom Kaskaden-Master genannte."
+            "wrong_device": "Die Batterie unter dieser Adresse hat eine andere Seriennummer als die vom Kaskaden-Master genannte.",
+            "reauth_successful": "Die Anmeldung funktioniert wieder."
         },
         "error": {
             "connection_error": "Es kann keine Verbindung zur Sonnenbatterie hergestellt werden.",
             "identifier_exists": "Das Konto ist bereits registriert.",
-            "invalid_credentials": "Ung\u00fcltige Anmeldeinformationen"
+            "invalid_credentials": "Die Batterie hat die Anmeldung abgelehnt: Bitte Benutzer und Passwort prüfen.",
+            "login_blocked": "Die Batterie sperrt Anmeldungen nach zu vielen Fehlversuchen noch {minutes} Minuten. Jeder weitere Versuch verlängert die Sperre, bitte warte, bis sie vorbei ist."
         },
         "step": {
             "user": {
@@ -24,11 +26,14 @@
                     "username": "Benutzer",
                     "ip_address": "IP-Adresse",
                     "auth_token": "Auth-Token (optional)",
-                    "scan_interval": "Aktualisierungsinterval (Sekunden)",
+                    "scan_interval": "Aktualisierungsintervall (Sekunden)",
                     "sonnenbatterie_debug": "Debug-Modus (mehr Logs)"
                 },
                 "title": "Sonnenbatterie-Konfiguration",
-                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters."
+                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
+                }
             },
             "api_key": {
                 "data": {
@@ -53,11 +58,14 @@
                     "username": "Benutzer",
                     "ip_address": "IP-Adresse",
                     "auth_token": "Auth-Token (optional)",
-                    "scan_interval": "Aktualisierungsinterval (Sekunden)",
+                    "scan_interval": "Aktualisierungsintervall (Sekunden)",
                     "sonnenbatterie_debug": "Debug-Modus (mehr Logs)"
                 },
                 "title": "Sonnenbatterie-Konfiguration",
-                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters."
+                "description": "Dein Passwort findest du normalerweise an der Seite deiner Sonnenbatterie in der Nähe des Hauptschalters.",
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
+                }
             },
             "reconfigure_api_key": {
                 "data": {
@@ -76,6 +84,17 @@
                     "username": "Benutzer",
                     "password": "Passwort",
                     "scan_interval": "Aktualisierungsintervall (Sekunden)"
+                },
+                "data_description": {
+                    "scan_interval": "Standard 30 s, mindestens 1 s."
+                }
+            },
+            "reauth_confirm": {
+                "title": "Erneut an der Sonnenbatterie anmelden",
+                "description": "Die Batterie unter {ip_address} hat die Anmeldung abgelehnt, deshalb meldet sich die Integration nicht mehr an: Nach einigen falschen Passwörtern sperrt die Batterie Anmeldungen, und jeder weitere Versuch verlängert die Sperre.\n\nBitte prüfe das Passwort (meist auf einem Aufkleber an der Batterie). Wenn die Batterie Anmeldungen sperrt, warte bitte, bis die Sperre vorbei ist.",
+                "data": {
+                    "username": "Benutzer",
+                    "password": "Passwort"
                 }
             }
         }
@@ -117,7 +136,7 @@
         "sensor": {
             "state_sonnenbatterie": {
                 "name": "Sonnenbatterie",
-                 "state": {
+                "state": {
                     "standby": "Standby",
                     "charging": "Lädt",
                     "discharging": "Entlädt"
@@ -300,6 +319,9 @@
             }
         },
         "binary_sensor": {
+            "discharge_not_allowed": {
+                "name": "Entladen gesperrt"
+            },
             "latestdata_inverter_over_temperature": {
                 "name": "Wechselrichter Übertemperatur"
             },

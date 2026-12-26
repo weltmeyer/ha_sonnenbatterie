@@ -110,7 +110,7 @@ async def test_slave_wrong_password(hass, make_battery):
     flow = discovery_flows(hass)[SLAVE1]
     result = await confirm(hass, flow, password="wrong")
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "connection_error"}
+    assert result["errors"] == {"base": "invalid_credentials"}
     assert slaves[SLAVE1].failed_logins == 1
     result = await confirm(hass, flow)
     assert result["type"] is FlowResultType.CREATE_ENTRY

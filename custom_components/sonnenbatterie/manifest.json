@@ -1,6 +1,7 @@
 {
     "domain": "sonnenbatterie",
     "name": "Sonnenbatterie",
+    "categories": ["energy.solar_batteries"],
     "codeowners": ["@fjonson95"],
     "config_flow": true,
     "dependencies": [],
